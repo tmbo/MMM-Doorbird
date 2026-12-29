@@ -11,7 +11,8 @@ Module.register("MMM-DoorBird", {
     password: "",
     apiKey: "",        // Pflicht für /doorbird/ring und /doorbird/hide
     duration: 60,      // Sekunden, die das Bild sichtbar bleibt
-    width: "640px",
+    width: "100%",     // Breite des Bildes innerhalb der Region
+    hideModules: [],   // Modulnamen, die während der Anzeige ausgeblendet werden
     title: "Es hat geklingelt"
   },
 
@@ -39,15 +40,34 @@ Module.register("MMM-DoorBird", {
       "&http-password=" + encodeURIComponent(this.config.password) +
       "&t=" + Date.now(); // Cache umgehen, Stream neu aufbauen
     img.src = "http://" + this.config.host + "/bha-api/video.cgi?" + q;
+    img.style.display = "block";
+    img.style.margin = "0 auto";
     img.style.width = this.config.width;
+    img.style.maxHeight = "calc(100vh - 160px)"; // nie höher als der Bildschirm
+    img.style.objectFit = "contain";
     img.style.borderRadius = "6px";
     wrapper.appendChild(img);
     return wrapper;
   },
 
+  // Blendet die in hideModules genannten Module aus bzw. wieder ein.
+  // Der lockString sorgt dafür, dass nur dieses Modul sie wieder einblendet.
+  setOthersHidden(hidden) {
+    const names = this.config.hideModules || [];
+    if (names.length === 0) return;
+    const options = { lockString: this.identifier };
+    MM.getModules()
+      .filter((m) => names.includes(m.name))
+      .forEach((m) => {
+        if (hidden) m.hide(500, () => {}, options);
+        else m.show(500, () => {}, options);
+      });
+  },
+
   setActive(on) {
     clearTimeout(this.timer);
     this.active = on;
+    this.setOthersHidden(on);
     this.updateDom(300);
     if (on) {
       this.timer = setTimeout(() => this.setActive(false), this.config.duration * 1000);

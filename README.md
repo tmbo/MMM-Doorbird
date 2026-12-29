@@ -24,10 +24,14 @@ git clone <dieses-repo> MMM-DoorBird   # oder Ordner kopieren
     user: "…",
     password: "…",
     apiKey: "langer-zufallsstring",   // z. B. aus `openssl rand -hex 24`
-    duration: 60
+    duration: 60,
+    width: "100%",                    // Standard; z. B. "640px" für ein kleineres Bild
+    hideModules: ["MMM-PublicTransportHafas", "MMM-CalendarExt2"]   // optional
   }
 }
 ```
+
+`hideModules` nennt Module, die ausgeblendet werden, solange das Kamerabild zu sehen ist; danach erscheinen sie wieder. Das Bild füllt die Breite der Region (`middle_center` reicht über die ganze Bildschirmbreite abzüglich des MagicMirror-Rands) und wird nie höher als der Bildschirm.
 
 Eigenen DoorBird-Benutzer für den Spiegel anlegen (Recht „Immer Live sehen“, kein Türöffner).
 
