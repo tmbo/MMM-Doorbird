@@ -35,6 +35,44 @@ git clone <dieses-repo> MMM-DoorBird   # oder Ordner kopieren
 
 Eigenen DoorBird-Benutzer für den Spiegel anlegen (Recht „Immer Live sehen“, kein Türöffner).
 
+## HD-Stream über go2rtc (optional)
+
+Der MJPEG-Stream ist niedrig aufgelöst. Den HD-Stream liefert die Türstation nur als RTSP/H.264, das der Browser nicht direkt abspielt. go2rtc übersetzt ihn auf dem Pi. Es verbindet sich nur mit der Kamera, solange das Modul den Player anzeigt; zwischen zwei Klingeln läuft kein Stream.
+
+An der D21x per VLC bestätigt ist 720p. Die 1080p-Pfade (Port 8557 und 554) liefern dort kein Bild:
+
+```
+rtsp://USER:PASSWORD@192.168.1.101:8557/mpeg/720p/media.amp
+```
+
+Installation auf dem Pi (32-Bit-OS; bei 64 Bit `go2rtc_linux_arm64`):
+
+```sh
+mkdir -p ~/go2rtc && cd ~/go2rtc
+curl -L -o go2rtc https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_linux_arm
+chmod +x go2rtc
+cp ~/MagicMirror/modules/MMM-DoorBird/go2rtc/go2rtc.yaml.example go2rtc.yaml
+chmod 600 go2rtc.yaml
+nano go2rtc.yaml        # USER, PASSWORD und IP eintragen
+sudo cp ~/MagicMirror/modules/MMM-DoorBird/go2rtc/go2rtc.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now go2rtc
+systemctl status go2rtc --no-pager
+```
+
+Dann in der Modul-Config ergänzen und MagicMirror neu starten:
+
+```js
+go2rtcUrl: "http://localhost:1984",
+```
+
+Ohne `go2rtcUrl` nutzt das Modul weiter MJPEG. Weitere Optionen: `go2rtcStream` (Standard `"doorbird"`), `go2rtcMode` (Standard `"webrtc,mse"`), `aspectRatio` (Standard `"16 / 9"`).
+
+Hinweise:
+
+- go2rtc lauscht nur auf `127.0.0.1`. Das Bild erscheint deshalb nur auf dem Spiegel selbst, nicht wenn man die MagicMirror-Seite von einem anderen Rechner öffnet.
+- Kontrolle: `curl -s http://localhost:1984/api/streams` auf dem Pi zeigt die aktiven Verbindungen; im Ruhezustand sollte beim Stream kein Producer verbunden sein.
+- Ruckelt das Bild auf dem Pi, in `go2rtc.yaml` auf die Standard-Stream-Zeile wechseln und `sudo systemctl restart go2rtc`.
+
 ## Auslöser
 
 Das Modul bringt eigene URLs mit (`node_helper.js`), MMM-Remote-Control ist nicht nötig:

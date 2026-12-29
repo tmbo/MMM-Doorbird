@@ -1,5 +1,6 @@
 /* MagicMirror² module: MMM-DoorBird
- * Zeigt den DoorBird-Livestream (MJPEG) nur, solange geklingelt wurde.
+ * Zeigt den DoorBird-Livestream nur, solange geklingelt wurde:
+ * MJPEG direkt von der Türstation oder HD über go2rtc (Option go2rtcUrl).
  * Auslöser: GET /doorbird/ring?apiKey=... auf dem MagicMirror-Server (node_helper.js)
  *           oder Notification DOORBIRD_RING von einem anderen Modul.
  * Vorzeitig schließen: GET /doorbird/hide bzw. Notification DOORBIRD_HIDE.
@@ -10,6 +11,11 @@ Module.register("MMM-DoorBird", {
     user: "",          // eigener DoorBird-Benutzer nur für den Spiegel
     password: "",
     apiKey: "",        // Pflicht für /doorbird/ring und /doorbird/hide
+    // Optional: HD-Stream über go2rtc statt MJPEG. Leer lassen = MJPEG direkt.
+    go2rtcUrl: "",             // z. B. "http://localhost:1984"
+    go2rtcStream: "doorbird",  // Name des Streams in go2rtc.yaml
+    go2rtcMode: "webrtc,mse",  // Wiedergabetechnik des go2rtc-Players
+    aspectRatio: "16 / 9",     // Seitenverhältnis des Players (nur go2rtc)
     duration: 60,      // Sekunden, die das Bild sichtbar bleibt
     width: "100%",     // Breite des Bildes innerhalb der Region
     hideModules: [],   // Modulnamen, die während der Anzeige ausgeblendet werden
@@ -34,20 +40,46 @@ Module.register("MMM-DoorBird", {
       wrapper.appendChild(header);
     }
 
+    wrapper.appendChild(this.config.go2rtcUrl ? this.createPlayer() : this.createImage());
+    return wrapper;
+  },
+
+  applyMediaStyle(el) {
+    el.style.display = "block";
+    el.style.margin = "0 auto";
+    el.style.width = this.config.width;
+    el.style.maxHeight = "calc(100vh - 160px)"; // nie höher als der Bildschirm
+    el.style.borderRadius = "6px";
+  },
+
+  // MJPEG direkt von der Türstation (niedrige Auflösung, kein Zusatzdienst).
+  createImage() {
     const img = document.createElement("img");
     const q =
       "http-user=" + encodeURIComponent(this.config.user) +
       "&http-password=" + encodeURIComponent(this.config.password) +
       "&t=" + Date.now(); // Cache umgehen, Stream neu aufbauen
     img.src = "http://" + this.config.host + "/bha-api/video.cgi?" + q;
-    img.style.display = "block";
-    img.style.margin = "0 auto";
-    img.style.width = this.config.width;
-    img.style.maxHeight = "calc(100vh - 160px)"; // nie höher als der Bildschirm
+    this.applyMediaStyle(img);
     img.style.objectFit = "contain";
-    img.style.borderRadius = "6px";
-    wrapper.appendChild(img);
-    return wrapper;
+    return img;
+  },
+
+  // HD-Stream über den go2rtc-Player. Das iframe existiert nur, solange das
+  // Bild gezeigt wird; mit dem Entfernen endet auch die Verbindung zur Kamera.
+  createPlayer() {
+    const frame = document.createElement("iframe");
+    frame.src =
+      this.config.go2rtcUrl.replace(/\/+$/, "") +
+      "/stream.html?src=" + encodeURIComponent(this.config.go2rtcStream) +
+      "&mode=" + encodeURIComponent(this.config.go2rtcMode);
+    frame.allow = "autoplay";
+    frame.scrolling = "no";
+    this.applyMediaStyle(frame);
+    frame.style.aspectRatio = this.config.aspectRatio;
+    frame.style.border = "0";
+    frame.style.background = "#000";
+    return frame;
   },
 
   // Blendet die in hideModules genannten Module aus bzw. wieder ein.

@@ -1,0 +1,18 @@
+# systemd-Dienst für go2rtc auf dem MagicMirror-Pi
+# Installation:
+#   sudo cp go2rtc.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now go2rtc
+[Unit]
+Description=go2rtc (RTSP -> Browser) für MMM-DoorBird
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/go2rtc
+ExecStart=/home/pi/go2rtc/go2rtc -config /home/pi/go2rtc/go2rtc.yaml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
