@@ -1,13 +1,15 @@
 /* MagicMirror² module: MMM-DoorBird
  * Zeigt den DoorBird-Livestream (MJPEG) nur, solange geklingelt wurde.
- * Auslöser: Notification DOORBIRD_RING (z. B. über MMM-Remote-Control).
- * Vorzeitig schließen: Notification DOORBIRD_HIDE.
+ * Auslöser: GET /doorbird/ring?apiKey=... auf dem MagicMirror-Server (node_helper.js)
+ *           oder Notification DOORBIRD_RING von einem anderen Modul.
+ * Vorzeitig schließen: GET /doorbird/hide bzw. Notification DOORBIRD_HIDE.
  */
 Module.register("MMM-DoorBird", {
   defaults: {
     host: "",          // IP der Türstation, z. B. "192.168.1.50"
     user: "",          // eigener DoorBird-Benutzer nur für den Spiegel
     password: "",
+    apiKey: "",        // Pflicht für /doorbird/ring und /doorbird/hide
     duration: 60,      // Sekunden, die das Bild sichtbar bleibt
     width: "640px",
     title: "Es hat geklingelt"
@@ -16,6 +18,8 @@ Module.register("MMM-DoorBird", {
   start() {
     this.active = false;
     this.timer = null;
+    // Öffnet die Socket-Verbindung zum node_helper und übergibt den apiKey.
+    this.sendSocketNotification("INIT", { apiKey: this.config.apiKey });
   },
 
   getDom() {
@@ -50,8 +54,18 @@ Module.register("MMM-DoorBird", {
     }
   },
 
-  notificationReceived(notification) {
+  handle(notification) {
     if (notification === "DOORBIRD_RING") this.setActive(true);
     if (notification === "DOORBIRD_HIDE") this.setActive(false);
+  },
+
+  // Von anderen Modulen (z. B. MMM-Remote-Control)
+  notificationReceived(notification) {
+    this.handle(notification);
+  },
+
+  // Vom eigenen node_helper (HTTP-Aufruf /doorbird/ring)
+  socketNotificationReceived(notification) {
+    this.handle(notification);
   }
 });
