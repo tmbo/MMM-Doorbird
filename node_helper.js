@@ -2,7 +2,8 @@
  * Stellt eigene URLs auf dem MagicMirror-Server bereit, damit kein
  * MMM-Remote-Control nötig ist:
  *   GET /doorbird/ring  -> Stream anzeigen
- *   GET /doorbird/hide  -> Stream ausblenden
+ *   GET /doorbird/talk  -> zusätzlich das Mikrofon öffnen (Gegensprechen)
+ *   GET /doorbird/hide  -> Stream ausblenden, Gespräch beenden
  *
  * Jeder Aufruf braucht den in config.js hinterlegten apiKey, entweder als
  * Query-Parameter (?apiKey=...) oder als Header (X-API-Key: ... bzw.
@@ -30,6 +31,7 @@ module.exports = NodeHelper.create({
     };
 
     route("/doorbird/ring", "DOORBIRD_RING");
+    route("/doorbird/talk", "DOORBIRD_TALK");
     route("/doorbird/hide", "DOORBIRD_HIDE");
   },
 

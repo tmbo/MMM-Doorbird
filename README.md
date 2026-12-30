@@ -1,8 +1,8 @@
 # MMM-DoorBird
 
-MagicMirror²-Modul: zeigt den DoorBird-Livestream (MJPEG), sobald geklingelt wird, und blendet ihn nach `duration` Sekunden wieder aus.
+MagicMirror²-Modul: zeigt den DoorBird-Livestream, sobald geklingelt wird, und blendet ihn nach `duration` Sekunden wieder aus. Mit go2rtc in 720p mit Ton und Gegensprechen über das Mikrofon des Spiegels.
 
-Status: Stream-URL an der Türstation geprüft; Zusammenspiel auf dem Spiegel noch nicht bestätigt.
+Status: Klingeln → Bild auf dem Spiegel funktioniert (MJPEG und go2rtc-iframe). Der eigene WebRTC-Player mit Ton und Gegensprechen ist neu und noch nicht am Gerät getestet.
 
 ## Installation
 
@@ -65,20 +65,44 @@ Dann in der Modul-Config ergänzen und MagicMirror neu starten:
 go2rtcUrl: "http://localhost:1984",
 ```
 
-Ohne `go2rtcUrl` nutzt das Modul weiter MJPEG. Weitere Optionen: `go2rtcStream` (Standard `"doorbird"`), `go2rtcMode` (Standard `"webrtc,mse"`), `aspectRatio` (Standard `"16 / 9"`).
+Ohne `go2rtcUrl` nutzt das Modul weiter MJPEG. Weitere Optionen:
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `go2rtcStream` | `"doorbird"` | Name des Streams in `go2rtc.yaml` |
+| `go2rtcPlayer` | `"webrtc"` | `"webrtc"`: eigener Player mit Ton und Gegensprechen. `"iframe"`: go2rtc-Seite einbetten, nur Bild |
+| `audio` | `true` | Ton der Türstation abspielen |
+| `talkOnRing` | `false` | Mikrofon bei jedem Klingeln sofort öffnen |
+| `talkDuration` | `60` | Sekunden, die ein Gespräch offen bleibt |
+| `aspectRatio` | `"16 / 9"` | Seitenverhältnis des Players |
 
 Hinweise:
 
-- go2rtc lauscht nur auf `127.0.0.1`. Das Bild erscheint deshalb nur auf dem Spiegel selbst, nicht wenn man die MagicMirror-Seite von einem anderen Rechner öffnet.
+- go2rtc lauscht nur auf `127.0.0.1`. Bild und Ton erscheinen deshalb nur auf dem Spiegel selbst, nicht wenn man die MagicMirror-Seite von einem anderen Rechner öffnet.
+- `api.origin: "*"` in `go2rtc.yaml` ist nötig, damit die MagicMirror-Seite (Port 8080) den go2rtc-Dienst (Port 1984) ansprechen darf.
 - Kontrolle: `curl -s http://localhost:1984/api/streams` auf dem Pi zeigt die aktiven Verbindungen; im Ruhezustand sollte beim Stream kein Producer verbunden sein.
-- Ruckelt das Bild auf dem Pi, in `go2rtc.yaml` auf die Standard-Stream-Zeile wechseln und `sudo systemctl restart go2rtc`.
+- Die D2101FV liefert per RTSP höchstens 720p.
+
+### Ton und Gegensprechen
+
+- Mithören: Die Quelle `doorbird://…?media=audio` in `go2rtc.yaml` liefert den Ton der Türstation. Er spielt über das Standard-Ausgabegerät von PulseAudio.
+- Sprechen: `/doorbird/talk` öffnet das Mikrofon des Spiegels (Standard-Eingabegerät von PulseAudio) und sendet es über die Quelle `doorbird://…` ohne Parameter an die Türstation. Auf dem Spiegel steht dann „Mikrofon ist an“. Das Gespräch endet nach `talkDuration` Sekunden oder mit `/doorbird/hide`.
+- Solange ein Gespräch offen ist, behandelt die Türstation das wie einen Anruf; die DoorBird-App hat dabei Vorrang.
+
+Audio-Geräte des Pi (Stand der Einrichtung): Lautsprecher an der Klinkenbuchse des Pi, Mikrofon ReSpeaker 6-Mic Array.
+
+```sh
+pactl set-default-sink   alsa_output.platform-bcm2835_audio.analog-stereo
+pactl set-default-source alsa_input.platform-soc_sound.multichannel-input
+```
 
 ## Auslöser
 
 Das Modul bringt eigene URLs mit (`node_helper.js`), MMM-Remote-Control ist nicht nötig:
 
-- `GET http://IP_SPIEGEL:8080/doorbird/ring?apiKey=KEY`: Stream anzeigen
-- `GET http://IP_SPIEGEL:8080/doorbird/hide?apiKey=KEY`: vorzeitig ausblenden
+- `GET http://IP_SPIEGEL:8080/doorbird/ring?apiKey=KEY`: Bild (und Ton) anzeigen
+- `GET http://IP_SPIEGEL:8080/doorbird/talk?apiKey=KEY`: zusätzlich das Mikrofon öffnen
+- `GET http://IP_SPIEGEL:8080/doorbird/hide?apiKey=KEY`: alles beenden
 
 Der `apiKey` aus der Modul-Config ist Pflicht. Statt als Query-Parameter geht er auch als Header (`X-API-Key: KEY` oder `Authorization: Bearer KEY`). Antworten: 401 bei falschem oder fehlendem Key, 403 wenn kein Key konfiguriert ist.
 
@@ -90,6 +114,14 @@ Home Assistant (Key im Header, damit er nicht in URLs und Logs landet):
 rest_command:
   mirror_doorbird:
     url: "http://IP_SPIEGEL:8080/doorbird/ring"
+    headers:
+      X-API-Key: !secret mirror_doorbird_key
+  mirror_doorbird_talk:
+    url: "http://IP_SPIEGEL:8080/doorbird/talk"
+    headers:
+      X-API-Key: !secret mirror_doorbird_key
+  mirror_doorbird_hide:
+    url: "http://IP_SPIEGEL:8080/doorbird/hide"
     headers:
       X-API-Key: !secret mirror_doorbird_key
 ```
@@ -104,5 +136,6 @@ Hinweis: MMM-Remote-Control v7.0.0 verlangt MagicMirror ≥ 2.38.0 und wird auf 
 
 Andere Module können das Modul auch per Notification steuern:
 
-- `DOORBIRD_RING`: Stream anzeigen
-- `DOORBIRD_HIDE`: vorzeitig ausblenden
+- `DOORBIRD_RING`: Bild (und Ton) anzeigen
+- `DOORBIRD_TALK`: zusätzlich das Mikrofon öffnen
+- `DOORBIRD_HIDE`: alles beenden

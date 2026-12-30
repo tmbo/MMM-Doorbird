@@ -4,7 +4,8 @@
 # (chmod 600) und nicht ins Git einchecken.
 
 api:
-  listen: "127.0.0.1:1984"   # Player und Statusseite nur vom Spiegel selbst erreichbar
+  listen: "127.0.0.1:1984"   # nur vom Spiegel selbst erreichbar
+  origin: "*"                # erlaubt der MagicMirror-Seite (Port 8080) den Zugriff
 
 rtsp:
   listen: "127.0.0.1:8554"   # go2rtc-eigener RTSP-Server, ebenfalls nur lokal
@@ -13,14 +14,17 @@ webrtc:
   listen: ":8555"
 
 streams:
-  # Wird nur verbunden, solange ein Player den Stream abruft (kein preload).
-  #   #backchannel=0  Gegensprech-Kanal nicht öffnen, sonst hält die Türstation
-  #                   das für ein laufendes Gespräch und die Klingel reagiert nicht
-  #   #media=video    nur Bild, kein Ton
-  # 720p ist an der D21x per VLC bestätigt.
-  doorbird: rtsp://USER:PASSWORD@192.168.1.101:8557/mpeg/720p/media.amp#backchannel=0#media=video
+  # Quellen werden nur verbunden, solange ein Player sie abruft (kein preload).
+  doorbird:
+    # Bild: 720p per RTSP (an der D2101FV per VLC bestätigt, mehr kann sie nicht).
+    #   #backchannel=0  Gegensprech-Kanal hier nicht öffnen
+    #   #media=video    nur Bild aus dieser Quelle
+    - rtsp://USER:PASSWORD@192.168.1.101:8557/mpeg/720p/media.amp#backchannel=0#media=video
+    # Ton der Türstation (Mithören).
+    - doorbird://USER:PASSWORD@192.168.1.101?media=audio
+    # Gegensprechen: wird nur benutzt, wenn der Spiegel sein Mikrofon sendet
+    # (/doorbird/talk). Ohne Gegensprechen diese Zeile weglassen.
+    - doorbird://USER:PASSWORD@192.168.1.101
 
-  # 1080p liefern nur manche Modelle (an der D21x hier nicht erreichbar):
-  # doorbird: rtsp://USER:PASSWORD@192.168.1.101:8557/mpeg/1080p/media.amp#backchannel=0#media=video
-  # Standard-Stream als Rückfall:
-  # doorbird: rtsp://USER:PASSWORD@192.168.1.101:8557/mpeg/media.amp#backchannel=0#media=video
+  # Nur Bild, falls Ton nicht gewünscht ist:
+  # doorbird: rtsp://USER:PASSWORD@192.168.1.101:8557/mpeg/720p/media.amp#backchannel=0#media=video
